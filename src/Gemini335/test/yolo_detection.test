@@ -1,0 +1,9 @@
+<launch>
+  <arg name="fixture_model"/>
+  <include file="$(find gemini335_camera)/launch/yolo.launch">
+    <arg name="model_path" value="$(arg fixture_model)"/>
+    <arg name="start_camera" value="false"/>
+    <arg name="image_topic" value="/fixture/rgb"/>
+  </include>
+  <test test-name="yolo_detection" pkg="gemini335_camera" type="test_yolo_detection.py" time-limit="40"/>
+</launch>

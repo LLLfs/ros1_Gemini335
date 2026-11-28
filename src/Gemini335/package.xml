@@ -2,11 +2,18 @@
 <package format="2">
   <name>gemini335_camera</name>
   <version>0.1.0</version>
-  <description>ROS1 bringup and RGB-D stream health monitoring for the Orbbec Gemini 335.</description>
+  <description>ROS1 bringup, RGB-D stream monitoring and optional YOLO object detection for the Orbbec Gemini 335.</description>
   <maintainer email="LLLfs@users.noreply.github.com">ros1_Gemini335 maintainers</maintainer>
-  <license>MIT</license>
+  <license>MIT (camera bringup and stream monitoring)</license>
+  <license>AGPL-3.0-only (YOLO detector)</license>
 
   <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>message_generation</build_depend>
+  <exec_depend>message_runtime</exec_depend>
+  <depend>cv_bridge</depend>
+  <depend>image_transport</depend>
+  <depend>libopencv-dev</depend>
+  <depend>vision_msgs</depend>
   <depend>roscpp</depend>
   <depend>sensor_msgs</depend>
   <depend>diagnostic_msgs</depend>

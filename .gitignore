@@ -24,6 +24,7 @@ pip-wheel-metadata/
 *.pt
 *.pth
 *.onnx
+/src/Gemini335/best.names
 *.engine
 *.weights
 runs/
@@ -34,6 +35,8 @@ datasets/
 
 # ---------- 第三方源码(不纳入本仓库) ----------
 src/OrbbecSDK_ROS1/
+src/vision_msgs/
+.yolo-deps/
 OrbbecSDK*/
 OrbbecViewer*/
 

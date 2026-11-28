@@ -56,7 +56,7 @@ rostopic echo -n 1 /camera/depth/camera_info
 rostopic echo -n 1 /camera/gemini335_camera_node/stream_status
 ```
 
-图像与标定由 `orbbec_camera` 发布；本包的 roscpp 节点只订阅图像和发布 `diagnostic_msgs/DiagnosticArray`，不复制发布图像。诊断初始为 `WARN`，启动宽限后仍无帧为 `ERROR`，收帧为 `OK`，曾收到帧而超时为 `STALE`。超时与宽限可通过 `monitor_config` 指定的 ROS1 私有参数 YAML 调整。YOLO 推理不属于本包；使用已有推理脚本时，选择 `--source ros`，避免重复打开相机。
+图像与标定由 `orbbec_camera` 发布；相机监测节点订阅图像并发布 `diagnostic_msgs/DiagnosticArray`，不复制发布图像。诊断初始为 `WARN`，启动宽限后仍无帧为 `ERROR`，收帧为 `OK`，曾收到帧而超时为 `STALE`。超时与宽限可通过 `monitor_config` 指定的 ROS1 私有参数 YAML 调整。
 
 无需相机的测试：
 
@@ -65,8 +65,48 @@ catkin_make run_tests_gemini335_camera
 catkin_test_results build/test_results/gemini335_camera
 ```
 
-目录布局和可选启动相机的方式参考 [ros2_yolos_cpp](https://github.com/DDerer/ros2_yolos_cpp)，未引入其检测代码和 ROS2 依赖。
+## YOLO11 C++ 检测
+
+该节点将 [ros2_yolos_cpp](https://github.com/DDerer/ros2_yolos_cpp) 的检测适配层和 ROS 节点移植至 ROS1，直接调用相同的 YOLOs-CPP 推理库和 ONNX Runtime；不依赖 ROS2。只移植目标检测，不将上游基于固定平面假设的距离输出当作 Gemini 335 的实测距离。
+
+在 Noetic 构建环境中安装 `cv_bridge`、`image_transport`、`vision_msgs` 和 OpenCV 开发包。若 Noetic 的软件源没有 `vision_msgs`，可把 ROS1 源码放到同一工作空间（与 `Gemini335` 同级）：
+
+```bash
+# 已安装 vision_msgs 时跳过此行
+git clone -b noetic-devel https://github.com/ros-perception/vision_msgs.git src/vision_msgs
+python3 src/Gemini335/scripts/setup_yolo_deps.py --prefix .yolo-deps
+catkin_make -j4 -DBUILD_GEMINI335_YOLO=ON \
+  -DYOLOS_CPP_ROOT="$PWD/.yolo-deps/YOLOs-CPP" \
+  -DONNXRUNTIME_ROOT="$PWD/.yolo-deps/onnxruntime"
+source devel/setup.bash
+```
+
+依赖脚本固定 YOLOs-CPP 提交、ONNX Runtime CPU 1.20.1 及归档校验和；支持 Linux x86_64/aarch64。默认 CPU；如需 `use_gpu: true`，必须改用与目标系统 CUDA/cuDNN 兼容的 ONNX Runtime GPU C++ 发行版。CMake 不联网下载依赖；只使用相机可保留 `BUILD_GEMINI335_YOLO=OFF`。
+
+在已安装 PyTorch、Ultralytics 和 ONNX 的训练/导出环境（建议独立 Python 环境）中，从可信本地权重导出：
+
+```bash
+python src/Gemini335/scripts/export_yolo.py src/Gemini335/best.pt
+```
+
+脚本生成 batch=1、FP32、未内置 NMS 的 `best.onnx` 与按类别 ID 排列的 `best.names`。将模型放到检测进程可访问的位置。以绝对路径启动：
+
+```bash
+roslaunch gemini335_camera yolo.launch model_path:="$PWD/src/Gemini335/best.onnx" \
+  labels_path:="$PWD/src/Gemini335/best.names"
+```
+
+默认启动 Gemini 335 并订阅 `/camera/color/image_raw`；已启动相机或重放 rosbag 时加 `start_camera:=false image_topic:=/你的RGB话题`。`labels_path` 可省略，此时优先从 ONNX 元数据读取类别名称。修改 `config/yolo.yaml` 或用 `config:=` 传入自己的 YAML 配置版本（`v11` 或 `v8`）、置信度阈值、NMS 和输出选项。当前只接受标准检测头：固定尺寸、单张、FP32、无内置 NMS。
+
+| 接口 | 用途 |
+| --- | --- |
+| `/yolos_detector/detections` | `vision_msgs/Detection2DArray`；按原图像素表示框中心和宽高，带类别 ID、置信度和原图时间戳；无目标时为空数组 |
+| `/yolos_detector/image_annotated` | 可选标注图，有订阅者时绘制；模型或标签提供类别名时优先显示名称 |
+| `/yolos_detector/detect` | 对最近一帧按需推理。`continuous: false` 时仅在调用服务后推理。无新鲜图像时 `success: false`，有图但无目标时返回成功和空数组 |
+| `/yolos_detector/class_names` | 参数服务器中的类别名称数组（存在标签或元数据时） |
+
+检测集成测试不需要真实相机或训练权重。用 Python 3 运行 `src/Gemini335/test/generate_yolo_fixture.py` 生成测试模型（不需要安装机器学习库），然后重新配置 `catkin_make -DYOLO_TEST_MODEL=/绝对路径/yolo_fixture.onnx`，再运行 `catkin_make run_tests_gemini335_camera`。
 
 ## 许可
 
-MIT
+相机启动和监测代码为 MIT。移植的 YOLO 代码保留上游署名，采用 AGPL-3.0（`src/Gemini335/LICENSE.yolo`）；第三方库与模型各有其许可。

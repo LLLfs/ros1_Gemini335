@@ -1,0 +1,5 @@
+# Run inference on the latest fresh frame from the subscribed image topic.
+---
+bool success
+string message
+vision_msgs/Detection2DArray detections
