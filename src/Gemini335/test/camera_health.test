@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- A frozen simulation clock must not prevent timeout detection. -->
+  <param name="use_sim_time" value="true"/>
+  <include file="$(find gemini335_camera)/launch/camera.launch">
+    <arg name="start_camera" value="false"/>
+    <arg name="camera_name" value="test_cam"/>
+    <arg name="color_topic" value="fixtures/rgb"/>
+    <arg name="depth_topic" value="/fixtures/depth"/>
+  </include>
+  <param name="/test_cam/gemini335_camera_node/frame_timeout_sec" value="0.6"/>
+  <include file="$(find gemini335_camera)/launch/camera.launch">
+    <arg name="start_camera" value="false"/>
+    <arg name="camera_name" value="depth_only"/>
+    <arg name="enable_color" value="false"/>
+    <arg name="depth_topic" value="/fixtures/depth"/>
+  </include>
+  <param name="/depth_only/gemini335_camera_node/startup_grace_sec" value="0.0"/>
+  <test test-name="camera_health" pkg="gemini335_camera" type="test_camera_health.py" time-limit="30"/>
+</launch>

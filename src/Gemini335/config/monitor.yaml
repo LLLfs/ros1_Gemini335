@@ -1,0 +1,3 @@
+# Loaded as private ROS1 params by camera.launch; times use wall clock seconds.
+startup_grace_sec: 10.0
+frame_timeout_sec: 2.0
