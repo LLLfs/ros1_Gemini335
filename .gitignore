@@ -31,7 +31,8 @@ datasets/
 *.mp4
 *.avi
 
-# ---------- 相机 SDK ----------
+# ---------- 第三方源码(不纳入本仓库) ----------
+src/OrbbecSDK_ROS1/
 OrbbecSDK*/
 OrbbecViewer*/
 
