@@ -5,6 +5,7 @@ install/
 logs/
 *.log
 .catkin_workspace
+/src/CMakeLists.txt
 *.bag
 *.bag.active
 
