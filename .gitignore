@@ -1,0 +1,44 @@
+# ---------- catkin / ROS1 ----------
+build/
+devel/
+install/
+logs/
+*.log
+.catkin_workspace
+*.bag
+*.bag.active
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+pip-wheel-metadata/
+
+# ---------- YOLO / 模型权重 ----------
+*.pt
+*.pth
+*.onnx
+*.engine
+*.weights
+runs/
+weights/
+datasets/
+*.mp4
+*.avi
+
+# ---------- 相机 SDK ----------
+OrbbecSDK*/
+OrbbecViewer*/
+
+# ---------- 编辑器 / 系统 ----------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
