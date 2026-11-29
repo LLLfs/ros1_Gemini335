@@ -33,8 +33,13 @@ class YoloDetectionTest(unittest.TestCase):
             pub.publish(rgb)
             time.sleep(0.05)
         self.check_detection(detections[-1], header)
-        self.assertEqual(annotations[-1].encoding, 'bgr8')
-        self.assertTrue(any(annotations[-1].data))
+        annotated = annotations[-1]
+        self.assertEqual(annotated.encoding, 'bgr8')
+        self.assertEqual((annotated.width, annotated.height), (320, 160))
+        self.assertTrue(any(annotated.data))
+        corner = 40 * annotated.step + 40 * 3
+        color = (0, 200, 255) if rospy.get_param('~expect_roi') else (0, 0, 0)
+        self.assertEqual(tuple(annotated.data[corner:corner + 3]), color)
         response = detect()
         self.assertTrue(response.success, response.message)
         self.check_detection(response.detections, header)
@@ -48,10 +53,15 @@ class YoloDetectionTest(unittest.TestCase):
         result = message.detections[0]
         self.assertEqual(result.results[0].id, 1)
         self.assertAlmostEqual(result.results[0].score, 0.9, places=5)
-        self.assertAlmostEqual(result.bbox.center.x, 160)
-        self.assertAlmostEqual(result.bbox.center.y, 80)
-        self.assertAlmostEqual(result.bbox.size_x, 80)
-        self.assertAlmostEqual(result.bbox.size_y, 40)
+        # A constant model gives the same normalized box. A true crop
+        # changes the box geometry relative to the original source frame.
+        if rospy.get_param('~expect_roi'):
+            expected = (120, 80, 40, 20)
+        else:
+            expected = (160, 80, 80, 40)
+        for value, target in zip((result.bbox.center.x, result.bbox.center.y,
+                                  result.bbox.size_x, result.bbox.size_y), expected):
+            self.assertAlmostEqual(value, target)
 
 
 if __name__ == '__main__':

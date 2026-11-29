@@ -109,6 +109,10 @@ roslaunch gemini335_camera yolo.launch model_path:="$PWD/src/Gemini335/best.onnx
 
 检测框默认开启时序平滑。`config/yolo.yaml` 的 `box_smoothing_alpha` 是当前框的权重（越小越稳、移动时滞后越大），`box_match_iou` 是同类别框的跨帧匹配阈值，`box_track_max_gap_sec` 是关联历史的有效期。需要原始框时设置 `box_smoothing_enabled: false` 并重启节点。只平滑框坐标，类别和置信度保持当前帧结果；漏检帧不会发布旧框，按需重复检测同一帧也不会重复推进平滑状态。
 
+### 自定义 YOLO 识别区域（ROI）
+
+在 `src/Gemini335/config/yolo.yaml` 中把 `roi.enabled` 改为 `true`，填写 `x_min`、`y_min`、`x_max`、`y_max` 后重启检测节点。四个值都是原图比例（0～1），原点在左上；例如 `0.2, 0.2, 0.8, 0.8` 表示中央区域。也可用 `config:=/绝对路径/my_yolo.yaml` 按场景切换。节点在推理前裁剪图像，连续和 `~detect` 按需推理均使用同一区域；检测框仍为原图坐标。启用标注图并订阅 `~image_annotated` 时，原图上的橙色边框表示识别区域。区域操作不改变相机图像或 ONNX 输入尺寸；模型仍按原尺寸推理。
+
 检测集成测试不需要真实相机或训练权重。用 Python 3 运行 `src/Gemini335/test/generate_yolo_fixture.py` 生成测试模型（不需要安装机器学习库），然后重新配置 `catkin_make -DYOLO_TEST_MODEL=/绝对路径/yolo_fixture.onnx`，再运行 `catkin_make run_tests_gemini335_camera`。
 
 ## 许可

@@ -36,6 +36,17 @@ class YolosDetectorNode {
     confidence_ = static_cast<float>(confidence);
     nms_ = static_cast<float>(nms);
     continuous_ = private_nh_.param("continuous", true);
+    roi_enabled_ = roiParam("enabled", false);
+    if (roi_enabled_) {
+      roi_left_ = roiParam("x_min", 0.0);
+      roi_top_ = roiParam("y_min", 0.0);
+      roi_right_ = roiParam("x_max", 1.0);
+      roi_bottom_ = roiParam("y_max", 1.0);
+      if (!inRange(roi_left_) || !inRange(roi_top_) || !inRange(roi_right_) ||
+          !inRange(roi_bottom_) || roi_left_ >= roi_right_ || roi_top_ >= roi_bottom_) {
+        throw std::invalid_argument("ROI requires 0 <= x_min < x_max <= 1 and 0 <= y_min < y_max <= 1");
+      }
+    }
     if (private_nh_.param("box_smoothing_enabled", true)) {
       stabilizer_ = std::make_unique<BoxStabilizer>(
           private_nh_.param("box_smoothing_alpha", 0.35),
@@ -60,6 +71,25 @@ class YolosDetectorNode {
 
  private:
   static bool inRange(double x) { return std::isfinite(x) && x >= 0.0 && x <= 1.0; }
+
+  template <typename T>
+  T roiParam(const std::string& name, const T& fallback) const {
+    const std::string key = "roi/" + name;
+    T value = fallback;
+    if (!private_nh_.getParam(key, value) && private_nh_.hasParam(key)) {
+      throw std::invalid_argument("Invalid parameter type for " + key);
+    }
+    return value;
+  }
+
+  cv::Rect imageRegion(const cv::Size& size) const {
+    if (!roi_enabled_) return {0, 0, size.width, size.height};
+    const int left = static_cast<int>(std::floor(roi_left_ * size.width));
+    const int top = static_cast<int>(std::floor(roi_top_ * size.height));
+    const int right = static_cast<int>(std::ceil(roi_right_ * size.width));
+    const int bottom = static_cast<int>(std::ceil(roi_bottom_ * size.height));
+    return cv::Rect(left, top, right - left, bottom - top) & cv::Rect(0, 0, size.width, size.height);
+  }
 
   void onImage(const sensor_msgs::ImageConstPtr& image) {
     try {
@@ -90,13 +120,20 @@ class YolosDetectorNode {
   }
 
   vision_msgs::Detection2DArray run(const cv_bridge::CvImage& frame) {
-    const auto predictions = detector_->detect(frame.image, confidence_, nms_);
+    const auto region = imageRegion(frame.image.size());
+    if (region.empty()) throw std::invalid_argument("Empty image or ROI");
+    // A submatrix shares pixels with the full frame; only this region reaches YOLO.
+    auto predictions = detector_->detect(frame.image(region), confidence_, nms_);
+    for (auto& prediction : predictions) prediction.box += region.tl();
     vision_msgs::Detection2DArray message;
     message.header = frame.header;
     message.detections.reserve(predictions.size());
     const bool draw = annotated_pub_ && annotated_pub_.getNumSubscribers() > 0;
     cv::Mat annotated;
-    if (draw) annotated = frame.image.clone();
+    if (draw) {
+      annotated = frame.image.clone();
+      if (roi_enabled_) cv::rectangle(annotated, region, cv::Scalar(0, 200, 255), 1);
+    }
     const auto& names = detector_->classNames();
     const auto publish_box = [&](const auto& prediction) {
       const auto& box = prediction.box;
@@ -147,6 +184,11 @@ class YolosDetectorNode {
   float nms_ = 0.45f;
   double max_frame_age_ = 2.0;
   bool continuous_ = true;
+  bool roi_enabled_ = false;
+  double roi_left_ = 0.0;
+  double roi_top_ = 0.0;
+  double roi_right_ = 1.0;
+  double roi_bottom_ = 1.0;
   ros::Publisher detections_pub_;
   image_transport::Publisher annotated_pub_;
   image_transport::Subscriber image_sub_;
