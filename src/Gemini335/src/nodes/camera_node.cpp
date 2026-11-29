@@ -22,16 +22,23 @@ class CameraMonitor {
       throw std::invalid_argument("startup_grace_sec must be >= 0 and frame_timeout_sec must be > 0 (both finite)");
     }
 
-    private_nh_.param("enable_color", color_.enabled, true);
-    private_nh_.param("enable_depth", depth_.enabled, true);
-    if (!color_.enabled && !depth_.enabled) {
-      throw std::invalid_argument("Enable at least one stream or disable the monitor with monitor_streams:=false");
+    const bool use_driver_config = private_nh_.param("use_driver_config", false);
+    const auto& stream_params = use_driver_config ? driver_nh_ : private_nh_;
+    stream_params.param("enable_color", color_.enabled, true);
+    stream_params.param("enable_depth", depth_.enabled, true);
+    stream_params.param("enable_left_ir", left_ir_.enabled, false);
+    stream_params.param("enable_right_ir", right_ir_.enabled, false);
+    if (!color_.enabled && !depth_.enabled && !left_ir_.enabled && !right_ir_.enabled) {
+      ROS_INFO("No video streams enabled; image stream monitor is idle.");
+      return;
     }
 
     status_pub_ = private_nh_.advertise<diagnostic_msgs::DiagnosticArray>("stream_status", 1, true);
     started_at_ = ros::SteadyTime::now();
     subscribe(color_, "color/image_raw");
     subscribe(depth_, "depth/image_raw");
+    subscribe(left_ir_, "left_ir/image_raw");
+    subscribe(right_ir_, "right_ir/image_raw");
     publishStatus(ros::WallTimerEvent());
     timer_ = nh_.createWallTimer(ros::WallDuration(0.25), &CameraMonitor::publishStatus, this);
   }
@@ -101,14 +108,19 @@ class CameraMonitor {
     const auto now = ros::SteadyTime::now();
     if (color_.enabled) message.status.push_back(streamStatus(color_, "color", now));
     if (depth_.enabled) message.status.push_back(streamStatus(depth_, "depth", now));
+    if (left_ir_.enabled) message.status.push_back(streamStatus(left_ir_, "left_ir", now));
+    if (right_ir_.enabled) message.status.push_back(streamStatus(right_ir_, "right_ir", now));
     status_pub_.publish(message);
   }
 
   ros::NodeHandle nh_;
   ros::NodeHandle private_nh_{"~"};
+  ros::NodeHandle driver_nh_{nh_, "camera"};
   ros::Publisher status_pub_;
   Stream color_;
   Stream depth_;
+  Stream left_ir_;
+  Stream right_ir_;
   ros::SteadyTime started_at_;
   double startup_grace_ = 10.0;
   double frame_timeout_ = 2.0;

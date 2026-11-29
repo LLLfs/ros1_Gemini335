@@ -5,12 +5,14 @@
   <arg name="config" default="$(find gemini335_camera)/config/yolo.yaml"/>
   <arg name="start_camera" default="true"/>
   <arg name="camera_name" default="camera"/>
+  <arg name="camera_config" default="$(find gemini335_camera)/config/camera_streams.yaml"/>
   <arg name="serial_number" default=""/>
   <arg name="monitor_streams" default="false"/>
   <arg name="image_topic" default="$(arg camera_name)/color/image_raw"/>
 
   <include if="$(arg start_camera)" file="$(find gemini335_camera)/launch/camera.launch">
     <arg name="camera_name" value="$(arg camera_name)"/>
+    <arg name="camera_config" value="$(arg camera_config)"/>
     <arg name="serial_number" value="$(arg serial_number)"/>
     <arg name="monitor_streams" value="$(arg monitor_streams)"/>
   </include>

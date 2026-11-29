@@ -1,0 +1,41 @@
+# Gemini 335 startup profiles. Restart roslaunch after editing this file.
+# Set width, height and fps to 0 to let the SDK choose. For a specific
+# mode, use a supported width/height/fps combination for that stream.
+
+# RGB: /<camera_name>/color/image_raw. Example: 1280 x 720 at 30 fps.
+enable_color: true
+color_width: 0
+color_height: 0
+color_fps: 0
+
+# Depth: /<camera_name>/depth/image_raw.
+enable_depth: true
+depth_width: 0
+depth_height: 0
+depth_fps: 0
+
+# Left / right infrared (independent stream profiles).
+enable_left_ir: false
+left_ir_width: 0
+left_ir_height: 0
+left_ir_fps: 0
+
+enable_right_ir: false
+right_ir_width: 0
+right_ir_height: 0
+right_ir_fps: 0
+
+# IMU sampling rates are driver strings, not video fps.
+enable_accel: false
+accel_rate: "200hz"
+enable_gyro: false
+gyro_rate: "200hz"
+# Enabling combined IMU output also enables both sensors in the driver.
+enable_sync_output_accel_gyro: false
+
+# Depth-to-color registration requires BOTH RGB and depth. Set false
+# when disabling either stream. Aligned depth has the RGB resolution.
+depth_registration: true
+enable_frame_sync: true
+enable_point_cloud: false
+publish_tf: true

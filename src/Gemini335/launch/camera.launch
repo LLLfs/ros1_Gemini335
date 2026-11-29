@@ -6,19 +6,20 @@
   <arg name="monitor_config" default="$(find gemini335_camera)/config/monitor.yaml"/>
   <arg name="serial_number" default=""/>
   <arg name="usb_port" default=""/>
-  <arg name="enable_color" default="true"/>
-  <arg name="enable_depth" default="true"/>
-  <!-- Zero delegates profile selection to the SDK. -->
-  <arg name="color_width" default="0"/>
-  <arg name="color_height" default="0"/>
-  <arg name="color_fps" default="0"/>
-  <arg name="depth_width" default="0"/>
-  <arg name="depth_height" default="0"/>
-  <arg name="depth_fps" default="0"/>
-  <arg name="depth_registration" default="$(eval arg('enable_color') and arg('enable_depth'))"/>
-  <arg name="enable_frame_sync" default="true"/>
-  <arg name="enable_point_cloud" default="false"/>
-  <arg name="publish_tf" default="true"/>
+  <arg name="camera_config" default="$(find gemini335_camera)/config/camera_streams.yaml"/>
+  <!-- Empty means use YAML / driver defaults; explicit CLI values win. -->
+  <arg name="enable_color" default=""/>
+  <arg name="enable_depth" default=""/>
+  <arg name="color_width" default=""/>
+  <arg name="color_height" default=""/>
+  <arg name="color_fps" default=""/>
+  <arg name="depth_width" default=""/>
+  <arg name="depth_height" default=""/>
+  <arg name="depth_fps" default=""/>
+  <arg name="depth_registration" default=""/>
+  <arg name="enable_frame_sync" default=""/>
+  <arg name="enable_point_cloud" default=""/>
+  <arg name="publish_tf" default=""/>
   <arg name="color_topic" default="color/image_raw"/>
   <arg name="depth_topic" default="depth/image_raw"/>
 
@@ -27,24 +28,31 @@
     <arg name="camera_name" value="$(arg camera_name)"/>
     <arg name="serial_number" value="$(arg serial_number)"/>
     <arg name="usb_port" value="$(arg usb_port)"/>
-    <arg name="enable_color" value="$(arg enable_color)"/>
-    <arg name="enable_depth" value="$(arg enable_depth)"/>
-    <arg name="color_width" value="$(arg color_width)"/>
-    <arg name="color_height" value="$(arg color_height)"/>
-    <arg name="color_fps" value="$(arg color_fps)"/>
-    <arg name="depth_width" value="$(arg depth_width)"/>
-    <arg name="depth_height" value="$(arg depth_height)"/>
-    <arg name="depth_fps" value="$(arg depth_fps)"/>
-    <arg name="depth_registration" value="$(arg depth_registration)"/>
+    <arg name="depth_registration" value="true"/>
     <arg name="align_target_stream" value="COLOR"/>
-    <arg name="enable_frame_sync" value="$(arg enable_frame_sync)"/>
-    <arg name="enable_point_cloud" value="$(arg enable_point_cloud)"/>
+    <arg name="enable_point_cloud" value="false"/>
     <arg name="enable_colored_point_cloud" value="false"/>
-    <arg name="publish_tf" value="$(arg publish_tf)"/>
   </include>
 
-  <!-- The upstream launch auto-types these fields; preserve numeric IDs as strings. -->
+  <!-- Load after the include into the driver's private namespace, even with a custom camera_name. -->
   <group if="$(arg start_camera)" ns="$(arg camera_name)/camera">
+    <rosparam command="load" file="$(arg camera_config)"/>
+    <param name="enable_color" type="bool" value="$(arg enable_color)" if="$(eval arg('enable_color') != '')"/>
+    <param name="enable_depth" type="bool" value="$(arg enable_depth)" if="$(eval arg('enable_depth') != '')"/>
+    <param name="color_width" type="int" value="$(arg color_width)" if="$(eval arg('color_width') != '')"/>
+    <param name="color_height" type="int" value="$(arg color_height)" if="$(eval arg('color_height') != '')"/>
+    <param name="color_fps" type="int" value="$(arg color_fps)" if="$(eval arg('color_fps') != '')"/>
+    <param name="depth_width" type="int" value="$(arg depth_width)" if="$(eval arg('depth_width') != '')"/>
+    <param name="depth_height" type="int" value="$(arg depth_height)" if="$(eval arg('depth_height') != '')"/>
+    <param name="depth_fps" type="int" value="$(arg depth_fps)" if="$(eval arg('depth_fps') != '')"/>
+    <!-- Preserve the old CLI behavior when explicitly switching off RGB or depth. -->
+    <param name="depth_registration" type="bool" value="false"
+           if="$(eval arg('depth_registration') == '' and (str(arg('enable_color')).lower() in ('false', '0') or str(arg('enable_depth')).lower() in ('false', '0')))"/>
+    <param name="depth_registration" type="bool" value="$(arg depth_registration)" if="$(eval arg('depth_registration') != '')"/>
+    <param name="enable_frame_sync" type="bool" value="$(arg enable_frame_sync)" if="$(eval arg('enable_frame_sync') != '')"/>
+    <param name="enable_point_cloud" type="bool" value="$(arg enable_point_cloud)" if="$(eval arg('enable_point_cloud') != '')"/>
+    <param name="publish_tf" type="bool" value="$(arg publish_tf)" if="$(eval arg('publish_tf') != '')"/>
+    <!-- The upstream launch auto-types these fields; preserve numeric IDs as strings. -->
     <param name="serial_number" type="str" value="$(arg serial_number)"/>
     <param name="usb_port" type="str" value="$(arg usb_port)"/>
   </group>
@@ -52,8 +60,9 @@
   <node if="$(arg monitor_streams)" ns="$(arg camera_name)" name="gemini335_camera_node"
         pkg="gemini335_camera" type="gemini335_camera_node" output="screen">
     <rosparam command="load" file="$(arg monitor_config)"/>
-    <param name="enable_color" type="bool" value="$(arg enable_color)"/>
-    <param name="enable_depth" type="bool" value="$(arg enable_depth)"/>
+    <param name="use_driver_config" type="bool" value="$(arg start_camera)"/>
+    <param name="enable_color" type="bool" value="$(arg enable_color)" if="$(eval arg('enable_color') != '')"/>
+    <param name="enable_depth" type="bool" value="$(arg enable_depth)" if="$(eval arg('enable_depth') != '')"/>
     <!-- These remaps apply to the monitor only, not to the vendor publisher. -->
     <remap from="color/image_raw" to="$(arg color_topic)"/>
     <remap from="depth/image_raw" to="$(arg depth_topic)"/>

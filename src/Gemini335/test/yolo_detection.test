@@ -5,5 +5,8 @@
     <arg name="start_camera" value="false"/>
     <arg name="image_topic" value="/fixture/rgb"/>
   </include>
+  <!-- Exercise continuous output regardless of deployment YAML defaults. -->
+  <param name="/yolos_detector/continuous" type="bool" value="true"/>
+  <param name="/yolos_detector/publish_annotated" type="bool" value="true"/>
   <test test-name="yolo_detection" pkg="gemini335_camera" type="test_yolo_detection.py" time-limit="40"/>
 </launch>

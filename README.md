@@ -44,7 +44,9 @@ source devel/setup.bash
 roslaunch gemini335_camera camera.launch
 ```
 
-默认开启 RGB 和深度，深度对齐到 RGB，保留帧同步与 TF，关闭点云。分辨率和帧率默认由 SDK 选择；可用 `color_width`、`color_height`、`color_fps` 和对应 `depth_*` 参数指定设备支持的组合。`serial_number` 或 `usb_port` 可指定相机；`camera_name` 可改命名空间。开发时可用 `start_camera:=false` 监测外部图像流，依靠 `color_topic` / `depth_topic` 重映射。无需健康监测时，使用 `monitor_streams:=false`，避免节点额外订阅全量图像。
+相机启动配置在 [`src/Gemini335/config/camera_streams.yaml`](src/Gemini335/config/camera_streams.yaml)。默认开启 RGB 和深度，深度对齐到 RGB，关闭左右红外、IMU 和点云；各路 `*_width`、`*_height`、`*_fps` 为 `0` 时由 SDK 选择。指定规格时，填写设备支持的宽、高、帧率组合，修改后重启 launch。只跑 YOLO 时可以设置 `enable_depth: false`、`depth_registration: false`，保留 `enable_color: true`。若开启深度对齐，输出的配准深度分辨率会匹配 RGB，`depth_width` 和 `depth_height` 设置的是对齐前的采集规格。
+
+`camera.launch` 和 `yolo.launch` 都可用 `camera_config:=/绝对路径/camera_streams.yaml` 选择配置。单独启动时，显式传给 `camera.launch` 的 `color_width:=...`、`enable_depth:=...` 等旧参数优先于 YAML。`serial_number` 或 `usb_port` 可指定相机；`camera_name` 可改命名空间。开发时可用 `start_camera:=false` 监测外部图像流，依靠 `color_topic` / `depth_topic` 重映射；无需健康监测时，用 `monitor_streams:=false` 避免额外订阅图像。
 
 另开终端并加载同一个工作空间后检查：
 
