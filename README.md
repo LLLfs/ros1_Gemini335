@@ -107,6 +107,8 @@ roslaunch gemini335_camera yolo.launch model_path:="$PWD/src/Gemini335/best.onnx
 | `/yolos_detector/detect` | 对最近一帧按需推理。`continuous: false` 时仅在调用服务后推理。无新鲜图像时 `success: false`，有图但无目标时返回成功和空数组 |
 | `/yolos_detector/class_names` | 参数服务器中的类别名称数组（存在标签或元数据时） |
 
+检测框默认开启时序平滑。`config/yolo.yaml` 的 `box_smoothing_alpha` 是当前框的权重（越小越稳、移动时滞后越大），`box_match_iou` 是同类别框的跨帧匹配阈值，`box_track_max_gap_sec` 是关联历史的有效期。需要原始框时设置 `box_smoothing_enabled: false` 并重启节点。只平滑框坐标，类别和置信度保持当前帧结果；漏检帧不会发布旧框，按需重复检测同一帧也不会重复推进平滑状态。
+
 检测集成测试不需要真实相机或训练权重。用 Python 3 运行 `src/Gemini335/test/generate_yolo_fixture.py` 生成测试模型（不需要安装机器学习库），然后重新配置 `catkin_make -DYOLO_TEST_MODEL=/绝对路径/yolo_fixture.onnx`，再运行 `catkin_make run_tests_gemini335_camera`。
 
 ## 许可

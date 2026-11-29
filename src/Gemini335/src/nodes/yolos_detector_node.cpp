@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // ROS1 adaptation of DDerer/ros2_yolos_cpp/src/nodes/detector_node.cpp.
 #include "gemini335_camera/DetectImage.h"
+#include "gemini335_camera/box_stabilizer.hpp"
 #include "gemini335_camera/detector_adapter.hpp"
 
 #include <cv_bridge/cv_bridge.h>
@@ -35,6 +36,12 @@ class YolosDetectorNode {
     confidence_ = static_cast<float>(confidence);
     nms_ = static_cast<float>(nms);
     continuous_ = private_nh_.param("continuous", true);
+    if (private_nh_.param("box_smoothing_enabled", true)) {
+      stabilizer_ = std::make_unique<BoxStabilizer>(
+          private_nh_.param("box_smoothing_alpha", 0.35),
+          private_nh_.param("box_match_iou", 0.30),
+          private_nh_.param("box_track_max_gap_sec", 0.5));
+    }
     detector_ = std::make_unique<DetectorAdapter>(model, labels, version, gpu);
     const auto& names = detector_->classNames();
     if (!names.empty()) private_nh_.setParam("class_names", names);
@@ -58,6 +65,7 @@ class YolosDetectorNode {
     try {
       latest_ = cv_bridge::toCvShare(image, sensor_msgs::image_encodings::BGR8);
       last_received_ = ros::SteadyTime::now();
+      ++frame_sequence_;
       if (continuous_) run(*latest_);
     } catch (const std::exception& error) {
       ROS_WARN_STREAM_THROTTLE(2.0, "YOLO image processing failed: " << error.what());
@@ -90,7 +98,7 @@ class YolosDetectorNode {
     cv::Mat annotated;
     if (draw) annotated = frame.image.clone();
     const auto& names = detector_->classNames();
-    for (const auto& prediction : predictions) {
+    const auto publish_box = [&](const auto& prediction) {
       const auto& box = prediction.box;
       vision_msgs::Detection2D detection;
       detection.header = frame.header;
@@ -108,10 +116,18 @@ class YolosDetectorNode {
         const auto id = static_cast<std::size_t>(prediction.class_id);
         const auto label = (id < names.size() ? names[id] : std::to_string(id)) +
                            " " + cv::format("%.2f", prediction.confidence);
-        cv::rectangle(annotated, box, cv::Scalar(0, 220, 0), 2);
-        cv::putText(annotated, label, cv::Point(box.x, box.y > 18 ? box.y - 4 : box.y + 16),
+        const cv::Rect display_box(box);
+        cv::rectangle(annotated, display_box, cv::Scalar(0, 220, 0), 2);
+        cv::putText(annotated, label, cv::Point(display_box.x, display_box.y > 18 ? display_box.y - 4 : display_box.y + 16),
                     cv::FONT_HERSHEY_SIMPLEX, 0.5, cv::Scalar(0, 220, 0), 1, cv::LINE_AA);
       }
+    };
+    if (stabilizer_) {
+      const DetectionFrame context{frame_sequence_, frame.header.stamp.toNSec(), last_received_.toSec(),
+                                   frame.image.size(), frame.header.frame_id};
+      for (const auto& box : stabilizer_->update(predictions, context)) publish_box(box);
+    } else {
+      for (const auto& box : predictions) publish_box(box);
     }
     detections_pub_.publish(message);
     if (draw) annotated_pub_.publish(cv_bridge::CvImage(frame.header, "bgr8", annotated).toImageMsg());
@@ -123,6 +139,8 @@ class YolosDetectorNode {
   image_transport::ImageTransport transport_{nh_};
   image_transport::ImageTransport private_transport_{private_nh_};
   std::unique_ptr<DetectorAdapter> detector_;
+  std::unique_ptr<BoxStabilizer> stabilizer_;
+  std::uint64_t frame_sequence_ = 0;
   cv_bridge::CvImageConstPtr latest_;
   ros::SteadyTime last_received_;
   float confidence_ = 0.4f;
